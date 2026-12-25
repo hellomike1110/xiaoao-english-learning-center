@@ -311,11 +311,21 @@ function removeWord(w){
  if(typeof refreshSidePanel==='function')refreshSidePanel();
 }
 let removedShelfWord;
+const shelfPageSize=25;
+let shelfPage=1;
+function turnShelfPage(page){
+ shelfPage=page;loadWordList();
+}
 function loadWordList(){
  const search=$('filter'),list=$('list');
  $('wordCount').textContent=state.words.length;
  list.className='wordShelf';
- list.innerHTML=state.words.filter(w=>w.includes(wordKey(search.value))||(lex[w]?.def||'').includes(search.value.trim())).map(w=>{
+ const query=wordKey(search.value);
+ const matches=state.words.filter(w=>w.includes(query)||(lex[w]?.def||'').includes(query));
+ const pages=Math.max(1,Math.ceil(matches.length/shelfPageSize));
+ shelfPage=Math.min(pages,Math.max(1,shelfPage));
+ const first=(shelfPage-1)*shelfPageSize;
+ list.innerHTML=matches.slice(first,first+shelfPageSize).map(w=>{
   const [pos,meaning]=(lex[w]?.def||'释义·暂无').split('｜')[0].split('·');
   const name=escapeHTML(wordQuestionLabel(w)),ipa=escapeHTML(lex[w]?.ipa||'');
   return '<div class="shelfCard"><button class="shelfWord" data-word="'+escapeHTML(w)+'"><b>'+name+'</b>'
@@ -323,7 +333,15 @@ function loadWordList(){
    +'<button class="shelfDelete" data-remove="'+escapeHTML(w)+'" aria-label="从词库删除 '+name+'" title="从词库删除">'
    +'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 7h16m-10 0V4h4v3M6 7l1 13h10l1-13M10 10v7m4-7v7"/></svg></button></div>';
  }).join('')||(state.words.length?'没有匹配词条。':'此浏览器的词库为空。可以导入历史词库或备份。');
- search.oninput=loadWordList;
+ search.oninput=()=>turnShelfPage(1);
+ const pager=$('shelfPager');
+ pager.hidden=matches.length===0;
+ const prev=shelfPage===1?'<button disabled>上一页</button>':btn('上一页','turnShelfPage('+(shelfPage-1)+')');
+ const next=shelfPage===pages?'<button disabled>下一页</button>':btn('下一页','turnShelfPage('+(shelfPage+1)+')');
+ const options=Array.from({length:pages},(_,i)=>'<option value="'+(i+1)+'"'+(shelfPage===i+1?' selected':'')+'>第 '+(i+1)+' 页</option>').join('');
+ pager.innerHTML='<span>第 '+shelfPage+' / '+pages+' 页 · 共 '+matches.length+' 条</span><div class="row">'+prev
+  +'<select aria-label="跳转到页码" id="shelfPageSelect">'+options+'</select>'+next+'</div>';
+ $('shelfPageSelect').onchange=e=>turnShelfPage(Number(e.target.value));
  list.onclick=e=>{
   const button=e.target.closest('button');
   if(!button)return;
@@ -354,7 +372,7 @@ function speak(t){let vs=voices(),v=vs.find(v=>v.voiceURI===state.voice)||vs[0];
 function notice(t){$('status').textContent=t;setTimeout(()=>$('status').textContent='',4500)}
 function settings(){const vs=voices();dialog('<h2>朗读设置</h2><p>英文声音</p><select id="voice">'+vs.map((v,i)=>'<option value="'+i+'" '+(v.voiceURI===state.voice?'selected':'')+'>'+escapeHTML(v.name)+' · '+escapeHTML(v.lang)+'</option>').join('')+'</select><p>语速　<select id="rate">'+[.85,1,1.1].map(v=>'<option '+(v===state.rate?'selected':'')+'>'+v+'</option>').join('')+'</select></p>'+btn('▷ 试听咖啡馆对话',"speak('What can I get you?')"));$('voice').onchange=e=>{state.voice=vs[e.target.value].voiceURI;save()};$('rate').onchange=e=>{state.rate=Number(e.target.value);save()}}
 window.speechSynthesis?.getVoices();if(window.speechSynthesis)speechSynthesis.onvoiceschanged=()=>{if(panel.open&&$('voice'))settings()};
-function review(){nav(4);app.innerHTML='<div class="directoryTitle"><small>WORD BANK · REVIEW</small><h1>词库与复习</h1><div class="titleActions row">'+btn('随机单词学习 →','wander()','solid')+btn('词库单词学习 →','wanderSaved()','ghostBtn')+'</div></div><div class="paper"><h2>单词本复习</h2><p>已收藏 <span id="wordCount">'+state.words.length+'</span> 个词，每轮随机抽取最多 10 个。</p><div class="row">'+btn('语境选择','wordQuiz(0)')+btn('中文回忆拼写','wordQuiz(1)')+'</div></div><div class="paper"><h2>我的词库</h2>'+btn('导入历史词库','chooseImportFile()')+' '+btn('导出词库备份','exportWordBank()')+' <input id="filter" aria-label="搜索单词" placeholder="搜索英文或中文释义"><div id="shelfNotice" role="status"></div><div id="list"></div></div><div class="paper"><h2>已学场景复习</h2><p>根据对方的话，补上你要说的那一句。</p><div class="tiles">'+(state.done.map(k=>tile(lessons[k].title,lessons[k].sub+' · 对话应答','sceneQuiz('+k+')')).join('')||btn('先学一个场景 →','catalog()'))+'</div></div>';loadWordList()}
+function review(){nav(4);shelfPage=1;app.innerHTML='<div class="directoryTitle"><small>WORD BANK · REVIEW</small><h1>词库与复习</h1><div class="titleActions row">'+btn('随机单词学习 →','wander()','solid')+btn('词库单词学习 →','wanderSaved()','ghostBtn')+'</div></div><div class="paper"><h2>单词本复习</h2><p>已收藏 <span id="wordCount">'+state.words.length+'</span> 个词，每轮随机抽取最多 10 个。</p><div class="row">'+btn('语境选择','wordQuiz(0)')+btn('中文回忆拼写','wordQuiz(1)')+'</div></div><div class="paper"><h2>我的词库</h2>'+btn('导入历史词库','chooseImportFile()')+' '+btn('导出词库备份','exportWordBank()')+' <input id="filter" aria-label="搜索单词" placeholder="搜索英文或中文释义"><div id="shelfNotice" role="status"></div><div id="list"></div><div id="shelfPager" class="shelfPager" aria-label="词库分页"></div></div><div class="paper"><h2>已学场景复习</h2><p>根据对方的话，补上你要说的那一句。</p><div class="tiles">'+(state.done.map(k=>tile(lessons[k].title,lessons[k].sub+' · 对话应答','sceneQuiz('+k+')')).join('')||btn('先学一个场景 →','catalog()'))+'</div></div>';loadWordList()}
 function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 let queue=[],qi=0,score=0;
 function wordQuiz(mode){
