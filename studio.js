@@ -1,6 +1,6 @@
 const routeSamples=Object.values(routes).flatMap(n=>[{en:n.prompt,zh:n.translation,title:n.title},...n.answers.map(a=>({...a,title:n.title}))]);
 const listeningSamples=Object.entries(variants).flatMap(([id,lines])=>lines.map(s=>({en:s.en,zh:s.cue||routes[id].translation,title:routes[id].title})));
-function samples(w){return [...originalSamples(w),...(wanderCards[w]?.examples||[]).filter(s=>s.en.toLowerCase().match(/[a-z]+/g)?.includes(w)),...listeningSamples.filter(s=>s.en.toLowerCase().match(/[a-z]+/g)?.includes(w)),...routeSamples.filter(s=>s.en.toLowerCase().match(/[a-z]+/g)?.includes(w))]}
+function samples(w){return [...(typeof archiveSamples==='function'?archiveSamples(w):[]),...originalSamples(w),...(wanderCards[w]?.examples||[]).filter(s=>s.en.toLowerCase().includes(w)),...listeningSamples.filter(s=>s.en.toLowerCase().includes(w)),...routeSamples.filter(s=>s.en.toLowerCase().includes(w))]}
 const cafeStops=[['order','看菜单点单'],['recommend','听店员推荐'],['size','选择杯型'],['milk','换燕麦奶'],['temp','选择冷热与冰量'],['shot','调整浓缩份数'],['sugar','调整甜度'],['food','追加点心'],['fresh','询问新鲜度'],['place','堂食或打包'],['pay','选择付款方式'],['receipt','索要收据'],['cupname','留下取餐名字'],['pickup','核对饮品与餐食'],['fix','处理错单'],['clear','收拾桌面']];
 state.runs??={};state.sessions??=[];let runKey;
 study=k=>launch(k);

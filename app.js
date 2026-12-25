@@ -18,7 +18,7 @@ const tokens=s=>s.replace(/Wi-Fi|[A-Za-z]+(?:'[A-Za-z]+)?/g,m=>{
  return btn(m,"wordCard('"+m.toLowerCase()+"')",'token');
 });
 const unique=a=>[...new Set(a)];
-const originalSamples=w=>lessons.flatMap(l=>l.lines.filter(line=>line.en.toLowerCase().match(/[a-z]+/g).includes(w)).map(line=>({...line,title:l.title}))).concat(w==='select'?[{en:'Please select a seat.',zh:'请选择一个座位。',title:'办理值机'}]:[]);
+const originalSamples=w=>lessons.flatMap(l=>l.lines.filter(line=>line.en.toLowerCase().includes(w)).map(line=>({...line,title:l.title}))).concat(w==='select'?[{en:'Please select a seat.',zh:'请选择一个座位。',title:'办理值机'}]:[]);
 function up(action){const b=$('upButton');b.disabled=!action;b.onclick=action||null}
 function nav(n){up(n===-1?null:home);if(n===4)n=2;document.querySelector('nav').innerHTML=btn('首页','home()',n===-1?'active':'')+modules.map((m,i)=>btn(m,'openModule('+i+')',i===n?'active':'')).join('')}
 function openModule(n){if(n===0)return grammarHome();if(n===1)return phonetics();if(n===3)return catalog();return review()}
@@ -257,7 +257,14 @@ const wordDeep={
 function highlightMark(sentence,word){
  const baseInfo=detectBaseForm(word);
  const forms=unique([word,...(typeof learnedForms!=='undefined'&&learnedForms[word]?learnedForms[word]:[]),...(baseInfo&&baseInfo[0]?[baseInfo[0]]:[])]).map(x=>x.toLowerCase());
- return escapeHTML(sentence).replace(/\b[A-Za-z]+\b/g,t=>forms.includes(t.toLowerCase())?'<mark class="kw">'+t+'</mark>':t);
+ const matches=forms.flatMap(form=>Array.from(sentence.matchAll(wordPattern(form))));
+ let html='',offset=0;
+ for(const m of matches.sort((a,b)=>a.index-b.index||b[0].length-a[0].length)){
+  if(m.index<offset)continue;
+  html+=escapeHTML(sentence.slice(offset,m.index))+'<mark class="kw">'+escapeHTML(m[0])+'</mark>';
+  offset=m.index+m[0].length;
+ }
+ return html+escapeHTML(sentence.slice(offset));
 }
 function wordCard(w){
  const key=String(w||'').toLowerCase(),e=lex[key]||{ipa:'',def:'释义·暂无该词条，可结合例句理解'},ss=samples(key),saved=state.words.includes(key);
@@ -270,9 +277,9 @@ function wordCard(w){
  const familyHtml=deep?.family?.length?'<h3>词形家族与例句</h3><div class="wordFamily">'+deep.family.map(([pos,form,zh,en,enzh])=>'<div class="wfRow"><div class="wfHead"><span class="wfPos">'+escapeHTML(pos)+'</span><b>'+escapeHTML(form)+'</b><small>'+escapeHTML(zh)+'</small>'+btn('▷',"speak('"+en.replace(/'/g,"\\'")+"')",'tinySpeak')+'</div><p class="wfEn">'+highlightMark(en,form)+'</p><small class="wfZh">'+escapeHTML(enzh)+'</small></div>').join('')+'</div>':'';
  const simHtml=deep?.similar?.length?'<h3>近义词与易混辨析</h3><div class="wordCompare">'+deep.similar.map(([sw,diff,ex])=>'<div class="wcRow"><b>vs '+escapeHTML(sw)+'</b><p>'+escapeHTML(diff)+'</p><small>'+escapeHTML(ex)+'</small></div>').join('')+'</div>':'';
  const samplesHtml=ss.length?'<h3>场景例句</h3>'+ss.slice(0,3).map(s=>'<div class="line"><small>'+escapeHTML(s.title)+'</small><p>'+highlightMark(s.en,key)+'</p>'+escapeHTML(s.zh)+'</div>').join(''):'';
- dialog('<small>学习词汇</small><h2 class="english" style="margin-bottom:4px">'+escapeHTML(key)+'</h2><p>'+ipaHtml+btn('▷ 听发音',"speak('"+key.replace(/'/g,"\\'")+"')")+'</p>'
+ dialog('<small>学习词汇</small><h2 class="english" style="margin-bottom:4px">'+escapeHTML(wordQuestionLabel(key))+'</h2><p>'+ipaHtml+btn('▷ 听发音',"speak('"+key.replace(/'/g,"\\'")+"')")+'</p>'
   +originHtml
-  +'<p class="wordDef">'+defHtml+'</p>'
+  +'<p class="wordDef">'+defHtml+'</p>'+importedDetails(key)
   +familyHtml
   +simHtml
   +samplesHtml
@@ -303,23 +310,23 @@ function removeWord(w){
  if($('list'))loadWordList();
  if(typeof refreshSidePanel==='function')refreshSidePanel();
 }
-function loadWordList(){function filter(){let q=$('filter').value.trim().toLowerCase();$('list').innerHTML=state.words.filter(w=>w.includes(q)||(lex[w]?.def||'').includes(q)).map(w=>{const d=lex[w]?.def||'释义·暂无',parts=d.split('｜')[0].split('·');return btn('<small>'+escapeHTML(parts[0]||'')+'</small><b>'+escapeHTML(w)+'</b><em>'+(lex[w]?.ipa?'/'+escapeHTML(lex[w].ipa)+'/':'')+'</em><span>'+escapeHTML(parts[1]||parts[0]||'')+'</span>',"wordCard('"+w.replace(/'/g,"\\'")+"')",'shelfWord')}).join('')||(state.words.length?'没有匹配词条。':'去场景对话中点一个词，加入你的单词本。');$('list').className='wordShelf'}$('filter').oninput=filter;filter()}
+function loadWordList(){function filter(){let q=$('filter').value.trim().toLowerCase();$('list').innerHTML=state.words.filter(w=>w.includes(q)||(lex[w]?.def||'').includes(q)).map(w=>{const d=lex[w]?.def||'释义·暂无',parts=d.split('｜')[0].split('·');return btn('<small>'+escapeHTML(parts[0]||'')+'</small><b>'+escapeHTML(wordQuestionLabel(w))+'</b><em>'+(lex[w]?.ipa?'/'+escapeHTML(lex[w].ipa)+'/':'')+'</em><span>'+escapeHTML(parts[1]||parts[0]||'')+'</span>',"wordCard('"+w.replace(/'/g,"\\'")+"')",'shelfWord')}).join('')||(state.words.length?'没有匹配词条。':'去场景对话中点一个词，加入你的单词本。');$('list').className='wordShelf'}$('filter').oninput=filter;filter()}
 function voices(){return (window.speechSynthesis?.getVoices()||[]).filter(v=>/^en/i.test(v.lang)&&!/whisper|zarvox|trinoids|bad news|bells|boing|bubbles|cellos|jester|organ|wobble/i.test(v.name)).sort((a,b)=>rank(b)-rank(a))}
 function rank(v){return (/premium|enhanced|natural|neural/i.test(v.name)?8:0)+(/samantha|google us english|ava|aria/i.test(v.name)?4:0)+(v.lang==='en-US'?1:0)}
 function speak(t){let vs=voices(),v=vs.find(v=>v.voiceURI===state.voice)||vs[0];if(!v){notice('没有可用英文声音，请在系统中启用英语语音。');return}speechSynthesis.cancel();let u=new SpeechSynthesisUtterance(t);u.voice=v;u.lang=v.lang;u.rate=Number(state.rate);u.pitch=1;u.onerror=e=>{if(!['interrupted','canceled'].includes(e.error))notice('朗读失败，请切换英文声音。')};speechSynthesis.speak(u)}
 function notice(t){$('status').textContent=t;setTimeout(()=>$('status').textContent='',4500)}
 function settings(){const vs=voices();dialog('<h2>朗读设置</h2><p>英文声音</p><select id="voice">'+vs.map((v,i)=>'<option value="'+i+'" '+(v.voiceURI===state.voice?'selected':'')+'>'+escapeHTML(v.name)+' · '+escapeHTML(v.lang)+'</option>').join('')+'</select><p>语速　<select id="rate">'+[.85,1,1.1].map(v=>'<option '+(v===state.rate?'selected':'')+'>'+v+'</option>').join('')+'</select></p>'+btn('▷ 试听咖啡馆对话',"speak('What can I get you?')"));$('voice').onchange=e=>{state.voice=vs[e.target.value].voiceURI;save()};$('rate').onchange=e=>{state.rate=Number(e.target.value);save()}}
 window.speechSynthesis?.getVoices();if(window.speechSynthesis)speechSynthesis.onvoiceschanged=()=>{if(panel.open&&$('voice'))settings()};
-function review(){nav(4);app.innerHTML='<div class="directoryTitle"><small>WORD BANK · REVIEW</small><h1>词库与复习</h1><div class="titleActions row">'+btn('随机单词学习 →','wander()','solid')+btn('词库单词学习 →','wanderSaved()','ghostBtn')+'</div></div><div class="paper"><h2>单词本复习</h2><p>已收藏 '+state.words.length+' 个词，每轮随机抽取最多 10 个。</p><div class="row">'+btn('语境选择','wordQuiz(0)')+btn('中文回忆拼写','wordQuiz(1)')+'</div></div><div class="paper"><h2>我的词库</h2><input id="filter" aria-label="搜索单词" placeholder="搜索英文或中文释义"><div id="list"></div></div><div class="paper"><h2>已学场景复习</h2><p>根据对方的话，补上你要说的那一句。</p><div class="tiles">'+(state.done.map(k=>tile(lessons[k].title,lessons[k].sub+' · 对话应答','sceneQuiz('+k+')')).join('')||btn('先学一个场景 →','catalog()'))+'</div></div>';loadWordList()}
+function review(){nav(4);app.innerHTML='<div class="directoryTitle"><small>WORD BANK · REVIEW</small><h1>词库与复习</h1><div class="titleActions row">'+btn('随机单词学习 →','wander()','solid')+btn('词库单词学习 →','wanderSaved()','ghostBtn')+'</div></div><div class="paper"><h2>单词本复习</h2><p>已收藏 '+state.words.length+' 个词，每轮随机抽取最多 10 个。</p><div class="row">'+btn('语境选择','wordQuiz(0)')+btn('中文回忆拼写','wordQuiz(1)')+'</div></div><div class="paper"><h2>我的词库</h2>'+btn('导入历史词库','chooseImportFile()')+' <input id="filter" aria-label="搜索单词" placeholder="搜索英文或中文释义"><div id="list"></div></div><div class="paper"><h2>已学场景复习</h2><p>根据对方的话，补上你要说的那一句。</p><div class="tiles">'+(state.done.map(k=>tile(lessons[k].title,lessons[k].sub+' · 对话应答','sceneQuiz('+k+')')).join('')||btn('先学一个场景 →','catalog()'))+'</div></div>';loadWordList()}
 function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 let queue=[],qi=0,score=0;
 function wordQuiz(mode){
- const eligible=state.words.filter(w=>samples(w).length>0);
- if(!eligible.length){notice('先从场景里收藏一个带例句的单词，就能开始随机练习。');return}
- queue=shuffle(eligible).slice(0,10).map(w=>{const s=samples(w)[0],re=new RegExp('\\b'+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','ig');const masked=s.en.replace(re,'<span class="wordBlank" aria-label="缺词"></span>');return {title:mode?'中文回忆拼写':'语境选择',hint:s.title+' · '+s.zh,prompt:masked===s.en?'（提示词首字母：'+w[0].toUpperCase()+'）'+s.en:masked,answer:w,write:mode,options:shuffle([w,...shuffle(Object.keys(lex).filter(x=>x!==w&&!s.en.toLowerCase().split(/[^a-z]+/).includes(x))).slice(0,2)])}});
+ if(!state.words.length){notice('先收藏或导入词条，再开始随机练习。');return}
+ queue=shuffle(state.words).slice(0,10).map(w=>savedWordQuestion(w,mode));
  begin();
 }
 function sceneQuiz(k){const l=lessons[k];queue=l.lines.flatMap((s,i)=>i%2?[{title:l.title,hint:'你的表达意图 · '+s.zh,prompt:l.lines[i-1].en,answer:s.en,options:shuffle([s.en,...shuffle(unique(lessons.flatMap(l=>l.lines.filter((_,i)=>i%2).map(x=>x.en))).filter(x=>x!==s.en)).slice(0,2)])}]:[]);begin()}
 function begin(){nav(4);qi=0;score=0;question()}
-function question(){up(review);if(qi===queue.length){app.innerHTML='<div class="paper"><h1>本轮复习完成</h1><p>答对 '+score+' / '+qi+' 题</p>'+btn('回到复习中心','review()')+'</div>';return}const q=queue[qi];app.innerHTML=btn('← 复习中心','review()')+'<div class="paper"><small>'+q.title+' · '+(qi+1)+' / '+queue.length+'</small><p class="english">'+q.prompt+'</p><p>'+q.hint+'</p><div id="answers">'+(q.write?'<form id="response"><input required autocomplete="off" id="typed" placeholder="输入缺少的英文单词"><button>核对</button></form>':'<div class="choices">'+q.options.map((s,i)=>btn('ABC'[i]+'.　'+s,'grade(queue[qi].options['+i+'])')).join('')+'</div>')+'</div><div role="status" id="feedback"></div></div>';if(q.write){$('typed').focus();$('response').onsubmit=e=>{e.preventDefault();grade($('typed').value)}}}
-function grade(a){const q=queue[qi],ok=a.trim().toLowerCase()===q.answer.toLowerCase();score+=Number(ok);state.results[q.answer]={correct:ok,date:Date.now()};save();$('answers').hidden=true;$('feedback').innerHTML='<p>'+(ok?'✓ 回答正确':'参考答案：'+q.answer)+'</p>'+btn('继续 →','qi++;question()','solid');$('feedback').querySelector('button').focus()}
+function question(){up(review);if(qi===queue.length){app.innerHTML='<div class="paper"><h1>本轮复习完成</h1><p>答对 '+score+' / '+qi+' 题</p>'+btn('回到复习中心','review()')+'</div>';return}const q=queue[qi];app.innerHTML=btn('← 复习中心','review()')+'<div class="paper"><small>'+q.title+' · '+(qi+1)+' / '+queue.length+'</small><p class="english">'+q.prompt+'</p><p>'+q.hint+'</p><div id="answers">'+(q.write?'<form id="response"><input required autocomplete="off" id="typed" placeholder="输入英文单词或词组"><button>核对</button></form>':'<div class="choices">'+q.options.map((s,i)=>btn('ABC'[i]+'.　'+s,'gradeOption('+i+')')).join('')+'</div>')+'</div><div role="status" id="feedback"></div></div>';if(q.write){$('typed').focus();$('response').onsubmit=e=>{e.preventDefault();grade($('typed').value)}}}
+function gradeOption(i){const q=queue[qi];if(q.wordQuestion)grade(q.options[i],q.options[i]===escapeHTML(q.answer));else grade(q.options[i])}
+function grade(a,correct){const q=queue[qi],ok=correct??(q.wordQuestion?wordKey(a)===wordKey(q.answer):a.trim().toLowerCase()===q.answer.toLowerCase());score+=Number(ok);state.results[q.answer]={correct:ok,date:Date.now()};save();$('answers').hidden=true;$('feedback').innerHTML='<p>'+(ok?'✓ 回答正确':'参考答案：'+escapeHTML(q.answer))+'</p>'+btn('继续 →','qi++;question()','solid');$('feedback').querySelector('button').focus()}
