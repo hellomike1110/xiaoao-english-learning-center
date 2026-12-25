@@ -20,15 +20,54 @@ quiet|形容词表示安静的。比较级 quieter，副词 quietly。注意与 
  wanderCards[word]={note,examples:[0,2,4].map(i=>({en:pairs[i],zh:pairs[i+1],title:'单词漫游'}))};
 }
 Object.assign(lex,{book:{ipa:'bʊk',def:'名词·书｜动词·预订'},light:{ipa:'laɪt',def:'名词·光；灯｜形容词·轻的；清淡的｜动词·点燃'},quiet:{ipa:'ˈkwaɪət',def:'形容词·安静的'},check:{ipa:'tʃɛk',def:'动词·核对；检查｜名词·账单（美式）'}});
-let deck=[],currentWord='';
+let deck=[],savedDeck=[],currentWord='',wanderMode='random';
+function allLexPool(){
+ return unique([...Object.keys(wanderCards),...Object.keys(lex).filter(w=>/^[a-z]{2,}$/i.test(w)&&!['wi','const'].includes(w))]);
+}
 function wander(){
- if(!deck.length){deck=shuffle(Object.keys(wanderCards));if(deck.at(-1)===currentWord)deck.unshift(deck.pop())}
+ wanderMode='random';
+ if(!deck.length){deck=shuffle(allLexPool());if(deck.length>1&&deck.at(-1)===currentWord)deck.unshift(deck.pop())}
  currentWord=deck.pop();drawWord();window.scrollTo(0,0);
 }
+function wanderSaved(){
+ if(!state.words.length){notice('单词本还是空的，先去场景里收藏几个单词吧。');return;}
+ wanderMode='saved';
+ if(!savedDeck.length||savedDeck.every(w=>!state.words.includes(w))){savedDeck=shuffle([...state.words]);if(savedDeck.length>1&&savedDeck.at(-1)===currentWord)savedDeck.unshift(savedDeck.pop())}
+ currentWord=savedDeck.pop();
+ if(!state.words.includes(currentWord))return wanderSaved();
+ drawWord();window.scrollTo(0,0);
+}
 const learnedForms={order:['ordered'],select:['selected','selection'],free:['freed'],book:['booked'],light:['lit'],change:[],check:['checking'],seat:['seated'],fresh:['freshly'],reservation:['reserved'],receipt:['receipts'],oat:['oats'],clear:['clearly'],train:['training'],package:[],quiet:['quieter','quietly']};
-function highlightWord(sentence,word){const forms=[word,...(learnedForms[word]||[])];return sentence.replace(/[a-z]+/gi,t=>forms.includes(t.toLowerCase())?'<mark>'+t+'</mark>':t)}
+function highlightWord(sentence,word){
+ const baseInfo=typeof detectBaseForm==='function'?detectBaseForm(word):null;
+ const forms=unique([word,...(learnedForms[word]||[]),...(baseInfo&&baseInfo[0]?[baseInfo[0]]:[])]).map(x=>x.toLowerCase());
+ return escapeHTML(sentence).replace(/\b[A-Za-z]+\b/g,t=>forms.includes(t.toLowerCase())?'<mark class="kw">'+t+'</mark>':t);
+}
 function drawWord(){
- nav(2);up(review);const w=currentWord,e=lex[w],c=wanderCards[w];
- app.innerHTML='<div class="directoryTitle"><small>WORD EXPLORER</small><h1>随机单词学习</h1></div><article class="wanderCard"><div class="row"><small>单词漫游</small>'+btn('换一个词 →','wander()')+'</div><h2>'+w+'</h2><div class="row">/'+e.ipa+'/ '+btn('▷ 听发音',"speak(\''+w+'\')")+'</div><p>'+e.def.split('｜').join('　·　')+'</p><h3>三种用法</h3>'+c.examples.map((s,i)=>'<div class="usage"><div><b>'+highlightWord(s.en,w)+'</b><small>'+s.zh+'</small></div>'+btn('▷','speak(wanderCards[currentWord].examples['+i+'].en)')+'</div>').join('')+'<h3>词性与词形</h3><p>'+c.note+'</p><div class="row">'+btn(state.words.includes(w)?'✓ 已收藏':'＋ 加入我的词库','saveExplorer()')+btn('下一个随机词 →','wander()','solid')+'</div></article>';
+ nav(2);up(review);
+ const w=currentWord,e=lex[w]||{ipa:'',def:'释义·暂无'},c=wanderCards[w];
+ const baseInfo=typeof detectBaseForm==='function'?detectBaseForm(w):null;
+ const baseKey=baseInfo&&baseInfo[0]!==w?baseInfo[0]:null;
+ const deep=typeof wordDeep!=='undefined'?(wordDeep[w]||(baseKey?wordDeep[baseKey]:null)):null;
+ const poolSize=wanderMode==='saved'?state.words.length:allLexPool().length;
+ const nextFn=wanderMode==='saved'?'wanderSaved()':'wander()';
+ const modeTitle=wanderMode==='saved'?'词库单词学习':'随机单词学习';
+ const originHtml=baseInfo?'<div class="wordOrigin"><small>词形溯源</small><div>当前为 <b>'+escapeHTML(baseInfo[1])+'</b>'+(baseKey&&(lex[baseKey]||wordDeep?.[baseKey])?'　'+btn('查看原形 '+baseKey+' →',"currentWord='"+baseKey+"';drawWord()",'tinyLink'):'')+'</div></div>':'';
+ const familyHtml=deep?.family?.length?'<h3>词形家族与例句</h3><div class="wordFamily">'+deep.family.map(([pos,form,zh,en,enzh])=>'<div class="wfRow"><div class="wfHead"><span class="wfPos">'+escapeHTML(pos)+'</span><b>'+escapeHTML(form)+'</b><small>'+escapeHTML(zh)+'</small>'+btn('▷',"speak('"+en.replace(/'/g,"\\'")+"')",'tinySpeak')+'</div><p class="wfEn">'+highlightWord(en,form)+'</p><small class="wfZh">'+escapeHTML(enzh)+'</small></div>').join('')+'</div>':'';
+ const simHtml=deep?.similar?.length?'<h3>近义词与易混辨析</h3><div class="wordCompare">'+deep.similar.map(([sw,diff,ex])=>'<div class="wcRow"><b>vs '+escapeHTML(sw)+'</b><p>'+escapeHTML(diff)+'</p><small>'+escapeHTML(ex)+'</small></div>').join('')+'</div>':'';
+ const exList=c?.examples||(typeof samples==='function'?samples(w).slice(0,3):[]);
+ const exHtml=exList.length?'<h3>场景例句</h3>'+exList.map((s,i)=>'<div class="usage"><div><b>'+highlightWord(s.en,w)+'</b><small>'+escapeHTML(s.zh)+'</small></div>'+btn('▷',"speak('"+s.en.replace(/'/g,"\\'")+"')")+'</div>').join(''):'';
+ const noteHtml=c?.note?'<h3>词性与词形</h3><p>'+escapeHTML(c.note)+'</p>':'';
+ app.innerHTML='<div class="directoryTitle"><small>'+(wanderMode==='saved'?'MY WORD BOOK':'WORD EXPLORER')+' · 词池 '+poolSize+' 词</small><h1>'+modeTitle+'</h1></div>'
+  +'<article class="wanderCard"><div class="row"><small>'+modeTitle+'</small>'+btn('换一个词 →',nextFn)+'</div>'
+  +'<h2>'+escapeHTML(w)+'</h2>'
+  +'<div class="row">'+(e.ipa?'/'+escapeHTML(e.ipa)+'/ ':'')+btn('▷ 听发音',"speak('"+w.replace(/'/g,"\\'")+"')")+'</div>'
+  +originHtml
+  +'<p class="wordDef">'+e.def.split('｜').map(escapeHTML).join('　·　')+'</p>'
+  +familyHtml
+  +simHtml
+  +exHtml
+  +noteHtml
+  +'<div class="row" style="margin-top:22px">'+(state.words.includes(w)?btn('✓ 已收藏 · 移出',"removeWord('"+w.replace(/'/g,"\\'")+"');drawWord()"):btn('＋ 加入我的词库','saveExplorer()'))+btn('下一个 →',nextFn,'solid')+'</div></article>';
 }
 function saveExplorer(){state.words=unique([...state.words,currentWord]);save();drawWord()}

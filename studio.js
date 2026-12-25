@@ -14,14 +14,97 @@ function startCafe(){delete state.runs['0-order'];launch(0,'order')}
 function startSpecial(id,k=id==='clear'?2:id==='food'?1:0){runKey='special-'+id;state.runs[runKey]={k,start:id,node:id,history:[],price:0,special:true};state.activeRun=runKey;save();renderRun()}
 function upVenue(r){if(lessons[r.k].arrival!==undefined){up(()=>arrivalHome(lessons[r.k].arrival));return}const l=lessons[r.k],i=cats.indexOf(l.cat);up(()=>venue(i,places(i).indexOf(l.sub)))}
 function afterSpecial(r){if(!r.special)return '';if(lessons[r.k].arrival!==undefined)return nextArrivalStop(r);const next=cafeStops[cafeStops.findIndex(x=>x[0]===r.start)+1];return next?btn('下一个专项 · '+next[1]+' →',"startSpecial('"+next[0]+"')",'solid'):btn('回到咖啡馆专项','venue(0,0)','solid')}
-function renderMenu(r){
- const food=['food','fresh','sandwich'].includes(r.node),station=visualStations[r.node];
- const items=food?[['Muffin','松饼','2.50'],['Vegetarian sandwich','素食三明治','5.00']]:[['Latte','拿铁','4.50'],['Espresso','浓缩','3.00'],['Americano','美式','3.50'],['Iced tea','冰茶','3.50']];
- const visual=station?'<div class="station"><span>'+station[0]+'</span><h2>'+station[1]+'</h2>'+station[2]+'</div>':'<img class="counterphoto" src="'+(food?'bakery.png':'cafe-photo.png')+'" alt="'+(food?'展示柜里的三明治与松饼':'咖啡馆吧台')+'"><h2>'+(food?'点心展示柜':'饮品牌')+'</h2>'+items.map(([en,zh,price])=>'<div class="product"><div><b>'+tokens(en)+'</b><small>'+zh+'</small></div><strong>$'+price+'</strong></div>').join('');
- return '<aside class="counter">'+visual+(r.node==='milk'?'<small>燕麦奶 +$0.50</small>':r.node==='shot'?'<small>双份 +$1.00</small>':'')+'</aside>'
+const unitWords={
+ order:['latte','espresso','americano','recommend'],
+ recommend:['smooth','milk','latte','espresso'],
+ size:['size','small','medium','large'],
+ milk:['regular','oat','milk','fine'],
+ temp:['hot','iced','less','ice'],
+ shot:['double','single','shot'],
+ sugar:['sugar','sweet','little'],
+ food:['muffin','vegetarian','sandwich','eat'],
+ fresh:['fresh','bake','muffin'],
+ sandwich:['vegetarian','sandwich','drink'],
+ place:['for','here','go'],
+ pay:['pay','card','cash'],
+ receipt:['receipt','order'],
+ cupname:['name','cup','order'],
+ pickup:['order','ready','check'],
+ fix:['sorry','receipt','check','name'],
+ resolve:['correct','checking','thank'],
+ clear:['clear','finished','bag'],
+ bag:['paper','bag','perfect'],
+ task3:['table','window','outside'],
+ end3:['menu','water','now'],
+ task4:['drop','airport','station'],
+ end4:['receipt','ride'],
+ task5:['train','early','next'],
+ end5:['bag','help','manage'],
+ task6:['seat','aisle','window'],
+ end6:['bags','check','luggage'],
+ task7:['staying','night','nights'],
+ end7:['key','another','more'],
+ task8:['size','smaller','larger'],
+ end8:['try','fitting','change'],
+ task9:['station','airport','headed'],
+ end9:['map','show'],
+ task10:['free','lunch','tomorrow'],
+ end10:['meet','office','cafe'],
+ task11:['cook','travel','hobbies'],
+ end11:['again','week','tomorrow'],
+ task12:['send','air','mail'],
+ end12:['receipt','service']
+};
+function nodeVocab(id){
+ const base=(typeof nodeWords!=='undefined'&&nodeWords[id]?.length)?nodeWords[id]:(unitWords[id]?.length?unitWords[id]:unique((routes[id]?.prompt||'').toLowerCase().match(/[a-z]{3,}/g)||[]).slice(0,4));
+ const added=state.nodeAddedWords?.[id]||[];
+ return unique([...base,...added]);
 }
-function undo(){const r=state.runs[runKey],last=r.history.pop();if(!last)return;r.node=last.id;r.price-=routes[last.id].answers[last.i].price;save();renderRun()}
-function renderRun(){nav(3);const r=state.runs[runKey],l=lessons[r.k],n=routes[r.node];upVenue(r);app.innerHTML=venueTrail(l)+'<div class="stageTitle"><small>'+l.cat+'　/　'+l.sub+'</small><h1>'+routes[r.start].title+'</h1></div><div class="workbench"><article class="paper"><small>第 '+(r.history.length+1)+' 轮　·　'+n.title+'</small>'+ (r.history.length?btn('← 返回上一步','undo()','backTurn'):'')+'<div class="line"><small>'+l.role+'</small><div class="english">'+tokens(n.prompt)+'</div>'+btn('▷ 听这一句','speak(routes[state.runs[runKey].node].prompt)')+' <details><summary>看中文提示</summary>'+n.translation+'</details><p class="contextNote">'+coaching[r.node][0]+'</p></div>'+heardOtherWays(r.node)+'<h3>你会怎么回答？</h3>'+btn(state.recallFirst?'切换为双语跟练':'切换为先说后看','toggleRecall()','mode')+'<br><small>'+(state.recallFirst?'先按中文意图自己说，再展开参考表达。':'点词查义，点「这样回答」继续。')+'</small>'+n.answers.map((a,i)=>'<div class="reply"><div>'+(state.recallFirst?a.zh+'<details><summary>查看英文表达</summary>'+tokens(a.en)+'</details>':tokens(a.en)+'<small>'+a.zh+'</small>')+'<p class="pattern">'+coaching[r.node][i+1]+'</p></div><div>'+btn('▷','listenChoice('+i+')')+' '+btn('这样回答 →','choose('+i+')')+'</div></div>').join('')+(r.history.length?'<section class="log"><div class="row"><h3>已说过的对话</h3>'+btn('← 返回上一步','undo()')+'</div>'+transcript(r.history)+'</section>':'')+'</article>'+(l.arrival!==undefined?arrivalPanel(r):r.k<3?renderMenu(r):'<aside class="counter"><small>ROLE PLAY</small><h2>'+l.sub+'</h2><p>'+l.title+'</p><hr><small>对话双方</small><p>'+l.role+'　⇄　你</p></aside>')+'</div><footer class="sceneNav">'+(r.history.length?btn('← 返回上一步','undo()'):'<button disabled>返回上一步</button>')+(l.arrival!==undefined?skipArrival(r):'')+btn('返回场景主菜单','catalog()')+'</footer>'}
+function refreshSidePanel(){
+ if(!runKey||!state.runs?.[runKey])return;
+ const el=document.querySelector('aside.counter');
+ if(el)el.outerHTML=sidePanel(state.runs[runKey]);
+}
+function sideImage(r,l){
+ if(l.arrival!==undefined&&typeof arrivals!=='undefined'&&arrivals[l.arrival]?.[3])return 'photos/'+arrivals[l.arrival][3]+'.jpg';
+ if(r.k<3)return ['food','fresh','sandwich'].includes(r.node)?'bakery.png':'cafe-photo.png';
+ if(typeof placePhoto!=='undefined'&&placePhoto[l.sub])return 'photos/'+placePhoto[l.sub]+'.jpg';
+ return 'cafe-photo.png';
+}
+function sidePanel(r){
+ const l=lessons[r.k],n=routes[r.node],words=nodeVocab(r.node);
+ const img=sideImage(r,l);
+ return '<aside class="counter"><img class="counterphoto" alt="'+escapeHTML(l.sub)+'" src="'+img+'"><small>'+escapeHTML(l.role)+'　/　现场提示</small><h2>'+escapeHTML(n.title)+'</h2><p>'+escapeHTML(coaching[r.node][0])+'</p><div class="vocabBlock"><small>本节生词 · 点击查看释义</small><div class="row">'+words.map(w=>btn(w,"wordCard('"+w.replace(/'/g,"\\'")+"')")).join('')+'</div></div></aside>';
+}
+function renderMenu(r){return sidePanel(r)}
+function undo(){const r=state.runs[runKey],last=r.history.pop();if(!last)return;r.node=last.id;r.price=Math.max(0,Number((r.price-(routes[last.id].answers[last.i].price||0)).toFixed(2)));save();renderRun()}
+function capScrollLists(){
+ for(const [sel,itemSel] of [['.heardList.scrollable','.heardItem'],['.replyList.scrollable','.reply']]){
+  const box=document.querySelector(sel);
+  if(!box)continue;
+  const items=[...box.querySelectorAll(itemSel)];
+  if(items.length<=3){box.style.maxHeight='';continue;}
+  let h=0;
+  for(let idx=0;idx<3;idx++)h+=items[idx].getBoundingClientRect().height;
+  box.style.maxHeight=Math.ceil(h+2)+'px';
+ }
+}
+function renderRun(){
+ nav(3);const r=state.runs[runKey],l=lessons[r.k],n=routes[r.node];upVenue(r);
+ const extraAns=(typeof extraAnswers!=='undefined'&&extraAnswers[r.node]&&r.k<3)?extraAnswers[r.node].filter(([en])=>!n.answers.some(x=>x.en===en)).map(([en,zh])=>({en,zh,next:n.answers[0]?.next||null,price:0})):[];
+ const allAnswers=[...n.answers,...extraAns];
+ if(extraAns.length)n.answers=allAnswers;
+ const replyScroll=allAnswers.length>3?' replyList scrollable':' replyList';
+ const replyBadge=allAnswers.length>3?'<span class="heardBadge replyBadge">共 '+allAnswers.length+' 种表达 · 可向下滚动</span>':'<span class="heardBadge replyBadge">'+allAnswers.length+' 种表达</span>';
+ app.innerHTML=venueTrail(l)+'<div class="stageTitle"><small>'+l.cat+'　/　'+l.sub+'</small><h1>'+routes[r.start].title+'</h1></div><div class="workbench"><article class="paper"><small>第 '+(r.history.length+1)+' 轮　·　'+n.title+'</small>'+(r.history.length?btn('← 返回上一步','undo()','backTurn'):'')
+  +'<div class="line promptLine"><small>'+l.role+'</small><div class="promptRow"><div class="english">'+tokens(n.prompt)+'</div>'+btn('▷ 朗读','speak(routes[state.runs[runKey].node].prompt)','speakInline')+'</div><p class="promptZh">'+escapeHTML(n.translation)+'</p><p class="contextNote">'+escapeHTML(coaching[r.node][0])+'</p></div>'
+  +heardOtherWays(r.node)
+  +'<section class="replySection"><div class="heardHead"><h3>你可以怎么回答？</h3>'+replyBadge+'</div><div class="'+replyScroll.trim()+'">'
+  +allAnswers.map((a,i)=>'<div class="reply"><div><div class="replyEn">'+tokens(a.en)+'</div><small class="replyZh">'+escapeHTML(a.zh)+'</small></div><div>'+btn('▷ 朗读','listenChoice('+i+')')+' '+btn('这样回答 →','choose('+i+')')+'</div></div>').join('')
+  +'</div></section>'
+  +(r.history.length?'<section class="log"><div class="row"><h3>已说过的对话</h3>'+btn('← 返回上一步','undo()')+'</div>'+transcript(r.history)+'</section>':'')+'</article>'+sidePanel(r)+'</div><footer class="sceneNav">'+(r.history.length?btn('← 返回上一步','undo()'):'<button disabled>返回上一步</button>')+(l.arrival!==undefined?skipArrival(r):'')+btn('返回场景主菜单','catalog()')+'</footer>';
+ requestAnimationFrame(capScrollLists);
+}
 function listenChoice(i){speak(routes[state.runs[runKey].node].answers[i].en)}
 function transcript(h){return h.map(({id,i})=>'<div class="line">'+tokens(routes[id].prompt)+'<br><b>'+tokens(routes[id].answers[i].en)+'</b></div>').join('')}
 function choose(i){const r=state.runs[runKey],n=routes[r.node],a=n.answers[i];r.history.push({id:r.node,i});r.price+=a.price;if(a.next&&!r.special){r.node=a.next;save();renderRun();return}

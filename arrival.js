@@ -83,7 +83,7 @@ const courseOffset=lessons.length;
 const arrivalStops=[];
 function registerExchange(i,id,title,row,zh,next){
  exchange(id,title,row[0],zh,[[row[5],row[6],next],[row[7],row[8],next]]);
- variants[id]=row.slice(1,4).map(en=>({en}));
+ variants[id]=row.slice(1,4).map(en=>({en,cue:zh}));
  coaching[id]=[row[4],row[6]+'。留意表达：'+row[5].split(/[.?!]/)[0]+'。',row[8]+'。可以复用：'+row[7].split(/[.?!]/)[0]+'。'];
  for(const s of [{en:row[0],zh},...routes[id].answers])routeSamples.push({...s,title});
  variants[id].forEach(s=>listeningSamples.push({...s,zh,title}));
@@ -104,7 +104,7 @@ function arrivalHome(i){
  nav(3);up(()=>usChapter(0));const c=arrivals[i],k=courseOffset+i,stops=arrivalStops[i];
  const trail=crumbs([...rootTrail,[usDirectory[0].name,'usChapter(0)'],['1.'+(i+1)]]);
  const groups=i===0?cabinGroups():[['开始沟通',stops.slice(0,1)],['确认与应变',stops.slice(1,-1)],['确认与收尾',stops.slice(-1)]];
- app.innerHTML=trail+'<div class="cover" style="background-image:linear-gradient(90deg,#131510ed,#13151044),url(photos/'+c[3]+'.jpg)"><div><small>ARRIVAL CONVERSATIONS　/　1.'+(i+1)+'</small><h1>'+arrivalEnglish[i]+'<span>'+usDirectory[0].tasks[i]+'</span></h1><p>'+c[1]+'</p>'+btn('从头开始练习 →','startArrival('+i+')')+'</div></div><h2>专项练习</h2>'+groups.map(([label,items])=>'<section class="practiceGroup"><h3>'+label+'</h3><div class="pills">'+items.map(([id,name])=>btn(name,"startSpecial('"+id+"',"+k+")")).join('')+'</div></section>').join('');
+ app.innerHTML=trail+coverBlock('photos/'+c[3]+'.jpg','<small>ARRIVAL CONVERSATIONS　/　1.'+(i+1)+'</small><h1>'+arrivalEnglish[i]+'<span>'+usDirectory[0].tasks[i]+'</span></h1><p>'+c[1]+'</p>'+btn('从头开始练习 →','startArrival('+i+')','lightCTA'))+sectionHead('专项练习','Focused Practice')+groups.map(([label,items])=>'<section class="practiceGroup"><h3>'+label+'</h3><div class="pills">'+items.map(([id,name])=>btn(name,"startSpecial('"+id+"',"+k+")")).join('')+'</div></section>').join('');
 }
 function startArrival(i){const k=courseOffset+i;delete state.runs[k+'-'+starts[k]];launch(k)}
 function nextArrivalStop(r){const i=lessons[r.k].arrival,stops=arrivalStops[i],next=stops[stops.findIndex(x=>x[0]===r.start)+1];return next?btn('下一个专项 · '+next[1]+' →',"startSpecial('"+next[0]+"',"+r.k+")",'solid'):btn('返回专项菜单','arrivalHome('+i+')','solid')}

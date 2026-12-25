@@ -7,7 +7,7 @@ function parseUnits(text, prefix){
  return units;
 }
 const travelText=parseUnits(travelScripts,'#'),travelNotes=parseUnits(travelAids,'#');
-const travelImages=[[39761922,17087507,14883357],[32234064,37847918,32234064,35434464,20795745],[37847918,20795745],[11854767,11854767,17994718,24589219,35434464,36729874,3783091],[39761922,14883357,14883357,39761922],[1833769,18756798,18756798,18756798,18756798],[12081286,5239067,12081286],[39007932,39007932,17087507],[30167819,8667956,6348097]];
+const travelImages=[[39761922,17087507,14883357],[32234064,37847918,20795745,35434464,30167819],[37847918,20795745],[11854767,17087507,17994718,24589219,35434464,36729874,3783091],[39761922,14883357,4700383,8606292],[1833769,30151719,36445005,18756798,7803649],[12081286,5239067,36877065],[39007932,17087507,3783091],[30167819,8667956,6348097]];
 const travelRoles=['预订专员','机场工作人员','入境工作人员','交通工作人员','酒店工作人员','服务员','店员','景区工作人员','服务人员'];
 const specificRoles={'2.2':'机场工作人员','3.1':'入境官员','3.2':'海关工作人员','4.1':'出租车司机','4.2':'网约车司机','4.3':'公交司机','4.7':'路人','6.1':'咖啡店员','8.3':'导游','9.2':'药师','9.3':'失物招领人员'};
 const byTravelId={},byLesson={};
@@ -25,7 +25,11 @@ travelDirectory.forEach((g,gi)=>g.tasks.forEach((t,j)=>{
  rows.forEach(([title,en,alt,a,az,b,bz],n)=>{
  const [zh,alt2,alt3,words]=notes[n],id=t.stops[n][0],next=t.stops[n+1]?.[0]||null;
  exchange(id,title,en,zh,[[a,az,next],[b,bz,next]]);
- variants[id]=[alt,alt2,alt3].map(en=>({en}));
+ if(typeof extraAnswers!=='undefined'&&extraAnswers[id]){
+  for(const [aen,azh] of extraAnswers[id])routes[id].answers.push({en:aen,zh:azh,next,price:0});
+ }
+ const extra=typeof extraVariants!=='undefined'&&extraVariants[id]?extraVariants[id]:[];
+ variants[id]=[...[alt,alt2,alt3].map(en=>({en,cue:zh})),...extra];
  nodeWords[id]=words.toLowerCase().split(' ');
  coaching[id]=['对方正和你'+title+'。可以选择“'+az+'”，也可以“'+bz+'”。',patternTip(a,az),patternTip(b,bz)];
  const examples=[{en,zh},{en:a,zh:az},{en:b,zh:bz}];lines.push(...examples.slice(0,2));
@@ -39,7 +43,7 @@ catalog=function(){nav(3);app.innerHTML=crumbs([rootTrail[0],['场景']])+'<div 
 function travelChapter(i){nav(3);up(catalog);const g=travelDirectory[i];app.innerHTML=crumbs([...rootTrail,[g.name]])+'<div class="directoryTitle"><small>'+g.en+'</small><h1>'+g.name+'</h1></div><div class="tiles">'+g.tasks.map(t=>photoTile(t.photo,'<small>'+t.id+'</small><h2>'+t.name+'</h2><p>'+t.stops.length+' 项专项练习</p>',"travelHome('"+t.id+"')")).join('')+'</div>'}
 function travelTrail(t,lesson=false){return crumbs([...rootTrail,[travelDirectory[t.gi].name,'travelChapter('+t.gi+')'],lesson?[t.name,"travelHome('"+t.id+"')"]:[t.name],...(lesson?[['对话练习']]:[])])}
 function travelHome(id){const t=byTravelId[id];nav(3);up(()=>travelChapter(t.gi));const groups=t.id==='6.1'?[['点单与口味',t.stops.slice(0,7)],['加餐与用餐',t.stops.slice(7,10)],['结账与取餐',t.stops.slice(10)]]:[['按沟通任务练习',t.stops]];
- app.innerHTML=travelTrail(t)+'<div class="cover" style="background-image:linear-gradient(90deg,#101821ef,#10182144),url(photos/'+t.photo+'.jpg)"><div><small>'+travelDirectory[t.gi].en+'　/　'+id+'</small><h1>'+t.name+'</h1><p>'+t.goal+'</p>'+btn('从头开始练习 →',"fullTravel('"+id+"')",'lightCTA')+'</div></div><h2>专项练习</h2>'+groups.map(([g,stops])=>'<section class="practiceGroup"><h3>'+g+'</h3><div class="pills">'+stops.map(([node,title])=>btn(title,"startSpecial('"+node+"',"+(id==='6.1'?(node==='clear'?2:node==='food'?1:0):t.k)+")")).join('')+'</div></section>').join('')+'<section class="paper"><h2>独立练习</h2><div class="row">'+btn('听力辨意',"travelDrill('"+id+"',0)")+btn('变化练习',"travelVariation('"+id+"')")+btn('实战角色扮演',"travelDrill('"+id+"',1)")+'</div></section>';
+ app.innerHTML=travelTrail(t)+coverBlock('photos/'+t.photo+'.jpg','<small>'+travelDirectory[t.gi].en+'　/　'+id+'</small><h1>'+t.name+'</h1><p>'+t.goal+'</p>'+btn('从头开始练习 →',"fullTravel('"+id+"')",'lightCTA'))+sectionHead('专项练习','Focused Practice')+groups.map(([g,stops])=>'<section class="practiceGroup"><h3>'+g+'</h3><div class="pills">'+stops.map(([node,title])=>btn(title,"startSpecial('"+node+"',"+(id==='6.1'?(node==='clear'?2:node==='food'?1:0):t.k)+")")).join('')+'</div></section>').join('')+'<section class="paper drillPanel"><h2>独立练习</h2><div class="row">'+btn('听力辨意',"travelDrill('"+id+"',0)")+btn('变化练习',"travelVariation('"+id+"')")+btn('实战角色扮演',"travelDrill('"+id+"',1)")+'</div></section>';
 }
 function travelVariation(id){
  const t=byTravelId[id],v=travelVariations[id];nav(3);up(()=>travelHome(id));

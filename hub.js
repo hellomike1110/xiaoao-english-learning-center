@@ -12,13 +12,44 @@ function places(i){
 }
 function home(){
  nav(-1);
- const chapterNotes=['在句子里理解语法','从例词听辨发音',state.words.length+' 个收藏词 · 随机练习','9 类旅行主题'];
- app.innerHTML='<section class="welcome"><div><small>ENGLISH LEARNING CENTER</small><h1>小奥英语学习中心</h1><p>从生活场景出发，练听说，积累自己的词汇。</p>'+btn('浏览生活场景　→','catalog()','lightCTA')+' '+btn('随机单词学习','wander()')+'</div></section><h2>学习章节</h2><div class="chapters">'+modules.map((m,i)=>tile(m,chapterNotes[i],'openModule('+i+')')).join('')+'</div>';
+ const totalTravel=typeof travelDirectory!=='undefined'?travelDirectory.reduce((n,g)=>n+g.tasks.length,0):35;
+ const doneTravel=Object.keys(state.travelPractice||{}).length||state.done.length;
+ const grammarDone=typeof grammarUnits!=='undefined'?Object.values(state.grammar||{}).filter(Boolean).length:0;
+ const grammarTotal=typeof grammarUnits!=='undefined'?grammarUnits.length:12;
+ const chapterMeta=[
+  ['01','语法学习','4 大进阶阶段 · 深度详解底层逻辑'],
+  ['02','音标学习','44 个基础音标 · 一键直读与听音辨音'],
+  ['03','单词学习',state.words.length+' 个已收藏词汇 · 语境复习与随机漫游'],
+  ['04','场景学习','9 大高频主题 · 实战对话与地道表达']
+ ];
+ const secondaryBtn=state.activeRun&&state.runs?.[state.activeRun]?btn('继续上次练习','resumeRun()','ghostBtn'):btn('随机单词学习','wander()','ghostBtn');
+ const modulePhoto=[8667956,7803649,1833769,39007932];
+ app.innerHTML='<section class="homeHero"><div class="heroText">'
+  +'<div class="eyebrow">Private English Studio</div>'
+  +'<h1>Speak with <em>Clarity.</em></h1>'
+  +'<p class="heroSub">小奥英语 · 为真实海外交流而生</p>'
+  +'<p class="lede">摒弃零散碎片化记忆。从底层语法逻辑、标准发音辨析，到 35 个高频旅行实战场景，建立真正带得出门的英语表达体系。</p>'
+  +'<div class="heroActions">'+btn('进入旅行场景<span aria-hidden="true">→</span>','catalog()','lightCTA')+secondaryBtn+'</div>'
+  +'</div><figure class="heroFigure"><img alt="" src="photos/3783091.jpg"><figcaption><span>Field Notes</span><span>35 Scenes · 9 Themes</span></figcaption></figure></section>'
+  +'<section class="metricsStrip" aria-label="学习进度概览">'
+  +'<div class="metric"><b>'+Math.min(doneTravel,totalTravel)+'<em>/ '+totalTravel+'</em></b><span>旅行实战任务</span></div>'
+  +'<div class="metric"><b>'+grammarDone+'<em>/ '+grammarTotal+'</em></b><span>深度语法专章</span></div>'
+  +'<div class="metric"><b>44</b><span>国际音标单音录音</span></div>'
+  +'<div class="metric"><b>'+state.words.length+'</b><span>我的收藏词汇</span></div>'
+  +'</section>'
+  +sectionHead('核心学习模块','Curriculum · 04')
+  +'<div class="moduleGrid">'+chapterMeta.map(([num,title,desc],i)=>btn('<span class="modFig"><img alt="" loading="lazy" src="photos/'+modulePhoto[i]+'.jpg"></span><span class="modBody"><span class="modNum">'+num+'</span><b>'+title+'</b><small>'+desc+'</small><span class="modArrow" aria-hidden="true">→</span></span>','openModule('+i+')','moduleCard')).join('')+'</div>';
+}
+function coverBlock(img,inner){
+ return '<section class="cover"><div class="coverText">'+inner+'</div><figure class="coverFig"><img alt="" src="'+img+'"></figure></section>';
+}
+function sectionHead(title,en){
+ return '<div class="sectionHeading"><h2>'+title+'</h2><small>'+en+'</small></div>';
 }
 function crumbs(items){
  return '<div class="trail" aria-label="当前位置">'+items.map(([label,action])=>action?btn(label,action):'<b>'+label+'</b>').join('<span>／</span>')+'</div>';
 }
-const rootTrail=[['学习首页','home()'],['场景','catalog()']];
+ const rootTrail=[['首页','home()'],['场景','catalog()']];
 function venueTrail(l){
  const i=cats.indexOf(l.cat),j=places(i).indexOf(l.sub);
  return crumbs([...rootTrail,[l.cat,'category('+i+')'],[l.sub,'venue('+i+','+j+')'],['对话练习']]);
@@ -38,7 +69,7 @@ function venue(i,j){
  nav(3);up(()=>category(i));
  const p=places(i)[j],trail=crumbs([...rootTrail,[cats[i],'category('+i+')'],[p]]);
  if(p==='咖啡馆'){
- app.innerHTML=trail+'<div class="cover"><div><small>CAFÉ CONVERSATIONS</small><h1>At the café<span>街角咖啡馆</span></h1><p>从看菜单、选饮品，到付款与取餐。</p>'+btn('从头开始练习 →','startCafe()')+'</div></div><h2>专项练习</h2>'+[[0,7,'点单与口味'],[7,9,'加餐与点心'],[9,13,'用餐、付款与留名'],[13,16,'取餐与收尾']].map(([a,b,title])=>'<section class="practiceGroup"><h3>'+title+'</h3><div class="pills">'+cafeStops.slice(a,b).map(([id,label])=>btn(label,"startSpecial('"+id+"')")).join('')+'</div></section>').join('');
+ app.innerHTML=trail+coverBlock('cafe-photo.png','<small>CAFÉ CONVERSATIONS</small><h1>At the café<span>街角咖啡馆</span></h1><p>从看菜单、选饮品，到付款与取餐。</p>'+btn('从头开始练习 →','startCafe()','lightCTA'))+sectionHead('专项练习','Focused Practice')+[[0,7,'点单与口味'],[7,9,'加餐与点心'],[9,13,'用餐、付款与留名'],[13,16,'取餐与收尾']].map(([a,b,title])=>'<section class="practiceGroup"><h3>'+title+'</h3><div class="pills">'+cafeStops.slice(a,b).map(([id,label])=>btn(label,"startSpecial('"+id+"')")).join('')+'</div></section>').join('');
  return;
  }
  const exercises=lessons.flatMap((l,k)=>l.cat===cats[i]&&l.sub===p?[tile(l.title,state.done.includes(k)?'再次练习 →':'进入练习 →','launch('+k+')')]:[]);
