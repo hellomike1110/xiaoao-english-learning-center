@@ -77,7 +77,7 @@ function sidePanel(r){
  return '<aside class="counter"><img class="counterphoto" alt="'+escapeHTML(l.sub)+'" src="'+img+'"><small>'+escapeHTML(l.role)+'　/　现场提示</small><h2>'+escapeHTML(n.title)+'</h2><p>'+escapeHTML(coaching[r.node][0])+'</p><div class="vocabBlock"><small>本节生词 · 点击查看释义</small><div class="row">'+words.map(w=>btn(w,"wordCard('"+w.replace(/'/g,"\\'")+"')")).join('')+'</div></div></aside>';
 }
 function renderMenu(r){return sidePanel(r)}
-function undo(){const r=state.runs[runKey],last=r.history.pop();if(!last)return;r.node=last.id;r.price=Math.max(0,Number((r.price-(routes[last.id].answers[last.i].price||0)).toFixed(2)));save();renderRun()}
+function undo(){const r=state.runs[runKey];if(r.pendingQuestion!==undefined){delete r.pendingQuestion;save();renderRun();return}const last=r.history.pop();if(!last)return;r.node=last.id;r.price=Math.max(0,Number((r.price-(routes[last.id].answers[last.i].price||0)).toFixed(2)));save();renderRun()}
 function capScrollLists(){
  for(const [sel,itemSel] of [['.heardList.scrollable','.heardItem'],['.replyList.scrollable','.reply']]){
   const box=document.querySelector(sel);
@@ -89,27 +89,45 @@ function capScrollLists(){
   box.style.maxHeight=Math.ceil(h+2)+'px';
  }
 }
+function learnerTurn(r,n,l){
+ const picked=r.pendingQuestion;
+ if(picked===undefined){
+  return '<section class="line promptLine"><small>你先开口</small><h2>'+n.title+'</h2><p>'+coaching[r.node][0]+'</p></section>'
+   +'<section class="replySection"><h3>你会怎么问？</h3>'+n.answers.map((a,i)=>'<div class="reply"><div><div class="replyEn">'+tokens(a.en)+'</div><small class="replyZh">'+coaching[r.node][i+1]+'</small></div><div>'+btn('▷ 朗读','listenChoice('+i+')')+' '+btn('这样问 →','askChoice('+i+')')+'</div></div>').join('')+'</section>';
+ }
+ const a=n.answers[picked];
+ return '<section class="line"><small>你</small><div class="english">'+tokens(a.en)+'</div>'+btn('▷ 朗读','listenChoice('+picked+')')+'</section>'
+  +'<section class="line promptLine"><small>'+l.role+'</small><div class="english">'+tokens(a.response.en)+'</div>'+btn('▷ 朗读','listenStaffReply()')+'<p class="promptZh">'+a.response.zh+'</p></section>'
+  +btn(r.special||!a.next?'完成这一轮 ✓':'继续对话 →','commitQuestion()','solid');
+}
+function askChoice(i){const r=state.runs[runKey];r.pendingQuestion=i;save();renderRun()}
+function listenStaffReply(){const r=state.runs[runKey];speak(routes[r.node].answers[r.pendingQuestion].response.en)}
+function commitQuestion(){const r=state.runs[runKey],i=r.pendingQuestion;delete r.pendingQuestion;choose(i)}
 function renderRun(){
  nav(3);const r=state.runs[runKey],l=lessons[r.k],n=routes[r.node];upVenue(r);
  const extraAns=(typeof extraAnswers!=='undefined'&&extraAnswers[r.node]&&r.k<3)?extraAnswers[r.node].filter(([en])=>!n.answers.some(x=>x.en===en)).map(([en,zh])=>({en,zh,next:n.answers[0]?.next||null,price:0})):[];
  const allAnswers=[...n.answers,...extraAns];
+ const canUndo=r.history.length||r.pendingQuestion!==undefined;
  if(extraAns.length)n.answers=allAnswers;
  const replyScroll=allAnswers.length>3?' replyList scrollable':' replyList';
  const replyBadge=allAnswers.length>3?'<span class="heardBadge replyBadge">共 '+allAnswers.length+' 种表达 · 可向下滚动</span>':'<span class="heardBadge replyBadge">'+allAnswers.length+' 种表达</span>';
- app.innerHTML=venueTrail(l)+'<div class="stageTitle"><small>'+l.cat+'　/　'+l.sub+'</small><h1>'+routes[r.start].title+'</h1></div><div class="workbench"><article class="paper"><small>第 '+(r.history.length+1)+' 轮　·　'+n.title+'</small>'+(r.history.length?btn('← 返回上一步','undo()','backTurn'):'')
-  +'<div class="line promptLine"><small>'+l.role+'</small><div class="promptRow"><div class="english">'+tokens(n.prompt)+'</div>'+btn('▷ 朗读','speak(routes[state.runs[runKey].node].prompt)','speakInline')+'</div><p class="promptZh">'+escapeHTML(n.translation)+'</p><p class="contextNote">'+escapeHTML(coaching[r.node][0])+'</p></div>'
+ app.innerHTML=venueTrail(l)+'<div class="stageTitle"><small>'+l.cat+'　/　'+l.sub+'</small><h1>'+routes[r.start].title+'</h1></div><div class="workbench"><article class="paper"><small>第 '+(r.history.length+1)+' 轮　·　'+n.title+'</small>'+(canUndo?btn('← 返回上一步','undo()','backTurn'):'')
+  +(n.learnerFirst?learnerTurn(r,n,l):'<div class="line promptLine"><small>'+l.role+'</small><div class="promptRow"><div class="english">'+tokens(n.prompt)+'</div>'+btn('▷ 朗读','speak(routes[state.runs[runKey].node].prompt)','speakInline')+'</div><p class="promptZh">'+escapeHTML(n.translation)+'</p><p class="contextNote">'+escapeHTML(coaching[r.node][0])+'</p></div>'
   +heardOtherWays(r.node)
   +'<section class="replySection"><div class="heardHead"><h3>你可以怎么回答？</h3>'+replyBadge+'</div><div class="'+replyScroll.trim()+'">'
   +allAnswers.map((a,i)=>'<div class="reply"><div><div class="replyEn">'+tokens(a.en)+'</div><small class="replyZh">'+escapeHTML(a.zh)+'</small></div><div>'+btn('▷ 朗读','listenChoice('+i+')')+' '+btn('这样回答 →','choose('+i+')')+'</div></div>').join('')
-  +'</div></section>'
-  +(r.history.length?'<section class="log"><div class="row"><h3>已说过的对话</h3>'+btn('← 返回上一步','undo()')+'</div>'+transcript(r.history)+'</section>':'')+'</article>'+sidePanel(r)+'</div><footer class="sceneNav">'+(r.history.length?btn('← 返回上一步','undo()'):'<button disabled>返回上一步</button>')+(l.arrival!==undefined?skipArrival(r):'')+btn('返回场景主菜单','catalog()')+'</footer>';
+  +'</div></section>')
+  +(r.history.length?'<section class="log"><div class="row"><h3>已说过的对话</h3>'+btn('← 返回上一步','undo()')+'</div>'+transcript(r.history)+'</section>':'')+'</article>'+sidePanel(r)+'</div><footer class="sceneNav">'+(canUndo?btn('← 返回上一步','undo()'):'<button disabled>返回上一步</button>')+(l.arrival!==undefined||r.k<3?skipArrival(r):'')+btn('返回场景主菜单','catalog()')+'</footer>';
  requestAnimationFrame(capScrollLists);
 }
 function listenChoice(i){speak(routes[state.runs[runKey].node].answers[i].en)}
-function transcript(h){return h.map(({id,i})=>'<div class="line">'+tokens(routes[id].prompt)+'<br><b>'+tokens(routes[id].answers[i].en)+'</b></div>').join('')}
+function transcript(h){return h.map(({id,i})=>{
+ const n=routes[id],a=n.answers[i];
+ return n.learnerFirst?'<div class="line"><small>你</small><b>'+tokens(a.en)+'</b><small>对方</small>'+tokens(a.response.en)+'</div>':'<div class="line">'+tokens(n.prompt)+'<br><b>'+tokens(a.en)+'</b></div>';
+ }).join('')}
 function choose(i){const r=state.runs[runKey],n=routes[r.node],a=n.answers[i];r.history.push({id:r.node,i});r.price+=a.price;if(a.next&&!r.special){r.node=a.next;save();renderRun();return}
 state.sessions.push({special:r.special,alreadyDone:state.done.includes(r.k),k:r.k,start:r.start,history:r.history,date:Date.now()});state.done=unique([...state.done,r.k]);delete state.runs[runKey];state.activeRun=Object.keys(state.runs).at(-1);save();app.innerHTML='<div class="paper"><small>SESSION COMPLETE</small><h1>'+routes[r.start].title+' · 已完成</h1><p>你完成了 '+r.history.length+' 轮对话。按刚才的选择，再试一次隐藏回答的练习。</p>'+afterSpecial(r)+' '+btn('复习刚才的对话','replay('+(state.sessions.length-1)+')','solid')+' '+btn('返回上一步','undoFinished()')+' '+btn('换一条路线','catalog()')+transcript(r.history)+'</div>'}
-function replay(index){const s=state.sessions[index];queue=s.history.map(({id,i})=>{let n=routes[id],a=n.answers[i];const pool=unique([...n.answers.map(x=>x.en),...routeSamples.map(x=>x.en)]).filter(x=>x!==a.en);return {title:n.title,hint:'你的意图 · '+a.zh,prompt:n.prompt,answer:a.en,options:shuffle([a.en,...pool.slice(0,2)])}});begin()}
+function replay(index){const s=state.sessions[index];queue=s.history.map(({id,i})=>{let n=routes[id],a=n.answers[i];const pool=unique([...n.answers.filter(x=>!n.learnerFirst).map(x=>x.en),...routeSamples.map(x=>x.en)]).filter(x=>x!==a.en);return {title:n.title,hint:'你的意图 · '+(n.learnerFirst?'你当时听到的回应：'+a.response.zh:a.zh),prompt:n.learnerFirst?'你先开口 · '+n.title:n.prompt,answer:a.en,options:shuffle([a.en,...pool.slice(0,2)])}});begin()}
 const originalReview=review;review=()=>{originalReview();if(state.sessions.length)app.insertAdjacentHTML('beforeend','<div class="paper"><h2>按实际路线回练</h2><div class="tiles">'+state.sessions.map((s,i)=>tile(routes[s.start].title,s.history.length+' 轮 · '+new Date(s.date).toLocaleDateString(),'replay('+i+')')).reverse().join('')+'</div></div>')};
 function toggleRecall(){state.recallFirst=!state.recallFirst;save();renderRun()}
 

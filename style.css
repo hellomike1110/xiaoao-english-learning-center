@@ -1370,3 +1370,4 @@ summary { cursor: pointer; color: var(--accent-dark); font-size: 13.5px; }
   .reply { flex-wrap: wrap; }
   .sceneNav > button:last-child { margin-left: 0; }
 }
+.turnBadge{display:inline-block;margin-left:.45em;font-size:.72em;font-weight:600;color:#3d624c}.promptLine h2{margin:.3em 0}
