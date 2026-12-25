@@ -23,9 +23,9 @@ function importWordBank(payload,show=true){
  const keys=clean.map(installWordEntry),before=state.words.length;
  state.words=unique([...state.words.map(wordKey),...keys]);
  state.importedWords=Array.from(importedWords.values());
- state.importedBatches=unique([...(state.importedBatches||[]),payload.batch]);
- save();
- if(show){review();notice('导入 '+keys.length+' 条，新增 '+(state.words.length-before)+' 条，其余已合并。')}
+ if(typeof payload.batch==='string')state.importedBatches=unique([...(state.importedBatches||[]),payload.batch]);
+ const persisted=saveWordBank();
+ if(show){review();if(!persisted)return;notice('导入 '+keys.length+' 条，新增 '+(state.words.length-before)+' 条，其余已合并。')}
 }
 function restoreWordBank(){for(const entry of state.importedWords||[])installWordEntry(entry)}
 function chooseImportFile(){
@@ -69,7 +69,49 @@ function savedWordQuestion(w,mode){
  const extras=Object.keys(lex).filter(x=>x!==w&&!wrong.includes(x));
  return {title:mode?'中文回忆拼写':example?'语境选择':'释义选择',hint:escapeHTML(example?.zh||definition),prompt:example?.masked||'<span class="wordBlank" aria-label="缺词"></span>',answer:w,wordQuestion:true,write:mode,options:shuffle([w,...wrong.concat(extras).slice(0,2)]).map(escapeHTML)};
 }
-restoreWordBank();
+// Keep a second, local copy so a missing primary record can be recovered.
+const wordStateKey='xiaoao-word-bank-recovery-v1';
+function wordSnapshot(){
+ return {savedAt:state.wordBankSavedAt||0,words:state.words,importedWords:state.importedWords||[],importedBatches:state.importedBatches||[]};
+}
+function saveWordBank(){
+ state.wordBankSavedAt=Date.now();
+ let primary=false,mirror=false;
+ try{save();primary=true}catch{}
+ try{localStorage.setItem(wordStateKey,JSON.stringify(wordSnapshot()));mirror=true}catch{}
+ if(!primary&&!mirror)notice('浏览器没有保存这次词库变更。请先导出词库备份。');
+ return primary||mirror;
+}
+function recoverWordBank(){
+ const primary=read('xiaoao-studio-v2'),mirror=read(wordStateKey);
+ if(Array.isArray(mirror.words)&&(!Array.isArray(primary.words)||
+     (mirror.savedAt||0)>(primary.wordBankSavedAt||0))){
+  Object.assign(state,{words:mirror.words,importedWords:mirror.importedWords||[],importedBatches:mirror.importedBatches||[],wordBankSavedAt:mirror.savedAt||0});
+ }
+ restoreWordBank();
+}
+function exportWordBank(){
+ const entries=state.words.map(w=>{
+  if(importedWords.has(w))return importedWords.get(w);
+  const definition=lex[w]?.def||'';
+  const [pos,...meaning]=definition.split('·');
+  return {word:wordQuestionLabel(w),ipa:lex[w]?.ipa||'',pos:meaning.length?pos:'',meaning:meaning.length?meaning.join('·'):definition};
+ });
+ const content=JSON.stringify({format:'xiaoao-word-bank-v1',entries});
+ const url=URL.createObjectURL(new Blob([content],{type:'application/json'}));
+ const link=document.createElement('a');link.href=url;link.download='小奥英语_我的词库备份.json';link.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+recoverWordBank();
+if(state.words.length&&!Array.isArray(read(wordStateKey).words))saveWordBank();
+window.addEventListener('storage',e=>{
+ if(e.key!==wordStateKey)return;
+ const snapshot=read(wordStateKey);
+ if(!Array.isArray(snapshot.words))return;
+ Object.assign(state,{words:snapshot.words,importedWords:snapshot.importedWords||[],importedBatches:snapshot.importedBatches||[],wordBankSavedAt:snapshot.savedAt||0});
+ restoreWordBank();
+ if($('filter'))loadWordList();
+});
 if(location.protocol==='file:'){
  const seed=document.createElement('script');
  seed.src='个人词库/local-import.js';

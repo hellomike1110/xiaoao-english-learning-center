@@ -70,4 +70,4 @@ function drawWord(){
   +noteHtml
   +'<div class="row" style="margin-top:22px">'+(state.words.includes(w)?btn('✓ 已收藏 · 移出',"removeWord('"+w.replace(/'/g,"\\'")+"');drawWord()"):btn('＋ 加入我的词库','saveExplorer()'))+btn('下一个 →',nextFn,'solid')+'</div></article>';
 }
-function saveExplorer(){state.words=unique([...state.words,currentWord]);save();drawWord()}
+function saveExplorer(){state.words=unique([...state.words,currentWord]);saveWordBank();drawWord()}
