@@ -8,7 +8,8 @@ function installWordEntry(entry){
  lex[key]={...existing,ipa:entry.ipa?.replace(/^\/|\/$/g,'')||existing.ipa||'',def:(rawPos||(/\s/.test(key)?'词组':'历史词汇'))+'·'+meaning};
  return key;
 }
-function importWordBank(payload,show=true){
+let isAutoSeeding=false;
+function importWordBank(payload,show=!isAutoSeeding){
  if(payload?.format!=='xiaoao-word-bank-v1'||!Array.isArray(payload.entries)||payload.entries.length>10000)throw new Error('不能识别这个词库文件。');
  if(!show&&(state.importedBatches||[]).includes(payload.batch))return;
  const stringFields=['word','ipa','meaning','detailMeaning','mnemonic','category','pos','collocations','notes','status','archiveStatus','lessonNote','lessonRef'];
@@ -67,7 +68,7 @@ function savedWordQuestion(w,mode){
  const entry=lex[w],definition=entry?.def?.split('·').at(-1)||'回忆这个词条';
  const wrong=shuffle(state.words.filter(x=>x!==w&&(/\s/.test(x)===/\s/.test(w))&&lex[x]?.def?.split('·').at(-1)!==definition));
  const extras=Object.keys(lex).filter(x=>x!==w&&!wrong.includes(x));
- return {title:mode?'中文回忆拼写':example?'语境选择':'释义选择',hint:escapeHTML(example?.zh||definition),prompt:example?.masked||'<span class="wordBlank" aria-label="缺词"></span>',answer:w,wordQuestion:true,write:mode,options:shuffle([w,...wrong.concat(extras).slice(0,2)]).map(escapeHTML)};
+ return {title:mode?'单词拼写测试':example?'语境选择测试':'释义选择',hint:escapeHTML(example?.zh||definition),prompt:example?.masked||'<span class="wordBlank" aria-label="缺词"></span>',answer:w,wordQuestion:true,write:mode,options:shuffle([w,...wrong.concat(extras).slice(0,2)]).map(escapeHTML)};
 }
 // Keep a second, local copy so a missing primary record can be recovered.
 const wordStateKey='xiaoao-word-bank-recovery-v1';
@@ -112,9 +113,37 @@ window.addEventListener('storage',e=>{
  restoreWordBank();
  if($('filter'))loadWordList();
 });
-if(location.protocol==='file:'){
+function usesPrivateQuizFiles(){
+ return location.protocol==='file:'||['localhost','127.0.0.1','[::1]'].includes(location.hostname);
+}
+function branchQuizWords(){
+ return state.words.map(key=>{
+  const archived=importedWords.get(key);
+  const info=lex[key];
+  const [kind,...meaning]=(info?.def||'').split('·');
+  return {
+   id:'bank-'+Array.from(key,c=>c.codePointAt(0).toString(16)).join('-'),
+   word:wordQuestionLabel(key),
+   ipa:info?.ipa?'/'+info.ipa+'/':'',
+   pos:archived?.pos||(meaning.length?kind:''),
+   meaning:archived?.detailMeaning||archived?.meaning||meaning.join('·')||kind,
+   collocations:archived?.collocations||'',
+   notes:archived?.lessonNote||archived?.notes||'',
+   examples:archived?.examples||[],
+   contexts:archived?.contexts||[]
+  };
+ });
+}
+const defaultImportBatch='legacy-course-v1.9-lesson06.01-2026-12-26';
+if(usesPrivateQuizFiles()&&!(state.importedBatches||[]).includes(defaultImportBatch)){
+ isAutoSeeding=true;
  const seed=document.createElement('script');
  seed.src='个人词库/local-import.js';
- seed.onload=()=>{if($('filter'))review()};
+ seed.onload=()=>{
+  isAutoSeeding=false;
+  if($('filter'))loadWordList();
+  else if(document.querySelector('.metricsStrip'))home();
+ };
+ seed.onerror=()=>{isAutoSeeding=false;};
  document.head.append(seed);
 }

@@ -310,6 +310,7 @@ function removeWord(w){
  if($('list'))loadWordList();
  if(typeof refreshSidePanel==='function')refreshSidePanel();
 }
+const trashIcon='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 7h16m-10 0V4h4v3M6 7l1 13h10l1-13M10 10v7m4-7v7"/></svg>';
 let removedShelfWord;
 const shelfPageSize=25;
 let shelfPage=1;
@@ -331,7 +332,7 @@ function loadWordList(){
   return '<div class="shelfCard"><button class="shelfWord" data-word="'+escapeHTML(w)+'"><b>'+name+'</b>'
    +(ipa?'<em>/'+ipa+'/</em>':'')+'<span>'+escapeHTML(meaning||pos)+'</span></button>'
    +'<button class="shelfDelete" data-remove="'+escapeHTML(w)+'" aria-label="从词库删除 '+name+'" title="从词库删除">'
-   +'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 7h16m-10 0V4h4v3M6 7l1 13h10l1-13M10 10v7m4-7v7"/></svg></button></div>';
+   +trashIcon+'</button></div>';
  }).join('')||(state.words.length?'没有匹配词条。':'此浏览器的词库为空。可以导入历史词库或备份。');
  search.oninput=()=>turnShelfPage(1);
  const pager=$('shelfPager');
@@ -372,7 +373,57 @@ function speak(t){let vs=voices(),v=vs.find(v=>v.voiceURI===state.voice)||vs[0];
 function notice(t){$('status').textContent=t;setTimeout(()=>$('status').textContent='',4500)}
 function settings(){const vs=voices();dialog('<h2>朗读设置</h2><p>英文声音</p><select id="voice">'+vs.map((v,i)=>'<option value="'+i+'" '+(v.voiceURI===state.voice?'selected':'')+'>'+escapeHTML(v.name)+' · '+escapeHTML(v.lang)+'</option>').join('')+'</select><p>语速　<select id="rate">'+[.85,1,1.1].map(v=>'<option '+(v===state.rate?'selected':'')+'>'+v+'</option>').join('')+'</select></p>'+btn('▷ 试听咖啡馆对话',"speak('What can I get you?')"));$('voice').onchange=e=>{state.voice=vs[e.target.value].voiceURI;save()};$('rate').onchange=e=>{state.rate=Number(e.target.value);save()}}
 window.speechSynthesis?.getVoices();if(window.speechSynthesis)speechSynthesis.onvoiceschanged=()=>{if(panel.open&&$('voice'))settings()};
-function review(){nav(4);shelfPage=1;app.innerHTML='<div class="directoryTitle"><small>WORD BANK · REVIEW</small><h1>词库与复习</h1><div class="titleActions row">'+btn('随机单词学习 →','wander()','solid')+btn('词库单词学习 →','wanderSaved()','ghostBtn')+'</div></div><div class="paper"><h2>单词本复习</h2><p>已收藏 <span id="wordCount">'+state.words.length+'</span> 个词，每轮随机抽取最多 10 个。</p><div class="row">'+btn('语境选择','wordQuiz(0)')+btn('中文回忆拼写','wordQuiz(1)')+'</div></div><div class="paper"><h2>我的词库</h2>'+btn('导入历史词库','chooseImportFile()')+' '+btn('导出词库备份','exportWordBank()')+' <input id="filter" aria-label="搜索单词" placeholder="搜索英文或中文释义"><div id="shelfNotice" role="status"></div><div id="list"></div><div id="shelfPager" class="shelfPager" aria-label="词库分页"></div></div><div class="paper"><h2>已学场景复习</h2><p>根据对方的话，补上你要说的那一句。</p><div class="tiles">'+(state.done.map(k=>tile(lessons[k].title,lessons[k].sub+' · 对话应答','sceneQuiz('+k+')')).join('')||btn('先学一个场景 →','catalog()'))+'</div></div>';loadWordList()}
+function openVocabularyTest(){
+ nav(2);
+ up(review);
+ const privateFile=usesPrivateQuizFiles();
+ if(!privateFile&&!state.words.length){
+  app.innerHTML='<section class="paper"><h1>分支单词测验</h1><p>先在此浏览器导入历史词库，或收藏要测验的单词。</p>'+btn('返回我的词库','review()','solid')+'</section>';
+  return;
+ }
+ const source=privateFile?'个人词库/单词测验-V5.2.1.html':'branch-quiz.html';
+ app.innerHTML='<div class="quizFrameHeader"><h1>分支单词测验</h1>'+btn('返回词库','review()')
+  +'</div><iframe class="vocabularyQuizFrame" title="V5.2.1 单词测验" src="'+source+'"></iframe>';
+}
+function review(){
+ nav(4);
+ shelfPage=1;
+ app.innerHTML='<div class="directoryTitle"><h1>单词学习与测验</h1></div>'
+  +'<section class="paper"><h2>单词学习</h2><div class="row">'
+  +btn('随机单词学习','wander()','solid')+btn('词库单词学习','wanderSaved()')+'</div></section>'
+  +'<section class="paper"><h2>单词测验</h2><p>拼写和语境选择每轮从词库抽取最多 10 条。</p><div class="row">'
+  +btn('单词拼写测试','wordQuiz(1)')+btn('语境选择测试','wordQuiz(0)')
+  +btn('分支单词测验','openVocabularyTest()')+btn('错题本','wordMistakes()')+'</div></section>'
+  +'<section class="paper"><h2>我的词库</h2><p>已收藏 <span id="wordCount">'+state.words.length+'</span> 个词</p><div class="row">'
+  +btn('导入历史词库','chooseImportFile()')+btn('导出词库备份','exportWordBank()')
+  +'<input id="filter" aria-label="搜索单词" placeholder="搜索英文或中文释义"></div>'
+  +'<div id="shelfNotice" role="status"></div><div id="list"></div>'
+  +'<div id="shelfPager" class="shelfPager" aria-label="词库分页"></div></section>';
+ loadWordList();
+}
+function wordMistakes(){
+ nav(4);
+ up(review);
+ const entries=Object.entries(state.wordMistakeCounts||{}).sort(([a,x],[b,y])=>y-x||a.localeCompare(b));
+ const rows=entries.map(([key,count])=>{
+  const word=escapeHTML(wordQuestionLabel(key)),entry=lex[key];
+  const ipa=entry?.ipa?'/'+escapeHTML(entry.ipa)+'/':'—';
+  const meaning=(entry?.def||'释义待补充').split('｜').map(item=>item.includes('·')?item.slice(item.indexOf('·')+1):item).join('；');
+  return '<tr><th scope="row">'+word+'</th><td>'+ipa+'</td><td>'+escapeHTML(meaning)+'</td>'
+   +'<td><div class="mistakeCount"><progress max="20" value="'+Math.min(count,20)+'" aria-label="'+word+' 答错次数"></progress><span>'+count+'</span></div></td>'
+   +'<td><button class="shelfDelete" data-mistake="'+escapeHTML(key)+'" aria-label="删除 '+word+' 的错题记录" title="删除错题记录">'+trashIcon+'</button></td></tr>';
+ }).join('');
+ app.innerHTML='<div class="directoryTitle"><h1>错题本</h1>'+btn('返回单词学习与测验','review()')+'</div>'
+  +'<section class="paper" id="mistakeList">'+(rows?'<div class="mistakeTableWrap"><table class="mistakeTable"><thead><tr><th scope="col">单词</th><th scope="col">音标</th><th scope="col">中文释义</th><th scope="col">答错次数</th><th scope="col"><span aria-label="操作"></span></th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<p>暂无错题。词库复习答错的词会出现在这里。</p>')+'</section>';
+ $('mistakeList').onclick=e=>{
+  const button=e.target.closest('button[data-mistake]');
+  if(!button)return;
+  delete state.wordMistakeCounts[button.dataset.mistake];
+  save();
+  wordMistakes();
+  notice('已删除错题记录');
+ };
+}
 function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 let queue=[],qi=0,score=0;
 function wordQuiz(mode){
@@ -382,6 +433,36 @@ function wordQuiz(mode){
 }
 function sceneQuiz(k){const l=lessons[k];queue=l.lines.flatMap((s,i)=>i%2?[{title:l.title,hint:'你的表达意图 · '+s.zh,prompt:l.lines[i-1].en,answer:s.en,options:shuffle([s.en,...shuffle(unique(lessons.flatMap(l=>l.lines.filter((_,i)=>i%2).map(x=>x.en))).filter(x=>x!==s.en)).slice(0,2)])}]:[]);begin()}
 function begin(){nav(4);qi=0;score=0;question()}
-function question(){up(review);if(qi===queue.length){app.innerHTML='<div class="paper"><h1>本轮复习完成</h1><p>答对 '+score+' / '+qi+' 题</p>'+btn('回到复习中心','review()')+'</div>';return}const q=queue[qi];app.innerHTML=btn('← 复习中心','review()')+'<div class="paper"><small>'+q.title+' · '+(qi+1)+' / '+queue.length+'</small><p class="english">'+q.prompt+'</p><p>'+q.hint+'</p><div id="answers">'+(q.write?'<form id="response"><input required autocomplete="off" id="typed" placeholder="输入英文单词或词组"><button>核对</button></form>':'<div class="choices">'+q.options.map((s,i)=>btn('ABC'[i]+'.　'+s,'gradeOption('+i+')')).join('')+'</div>')+'</div><div role="status" id="feedback"></div></div>';if(q.write){$('typed').focus();$('response').onsubmit=e=>{e.preventDefault();grade($('typed').value)}}}
+function question(){up(review);if(qi===queue.length){app.innerHTML='<div class="paper"><h1>本轮复习完成</h1><p>答对 '+score+' / '+qi+' 题</p>'+btn('回到复习中心','review()')+'</div>';return}const q=queue[qi];app.innerHTML=btn('← 复习中心','review()')+'<div class="paper"><small>'+q.title+' · '+(qi+1)+' / '+queue.length+'</small><p class="english" id="quizPrompt">'+q.prompt+'</p><p>'+q.hint+'</p><div id="answers">'+(q.write?'<form id="response"><input required autocomplete="off" id="typed" placeholder="输入英文单词或词组"><button type="submit" class="solid">确认</button></form>':'<div class="choices">'+q.options.map((s,i)=>btn('ABC'[i]+'.　'+s,'gradeOption('+i+')')).join('')+'</div>')+'</div><div role="status" id="feedback"></div></div>';if(q.write){$('typed').focus();$('response').onsubmit=e=>{e.preventDefault();grade($('typed').value)}}}
 function gradeOption(i){const q=queue[qi];if(q.wordQuestion)grade(q.options[i],q.options[i]===escapeHTML(q.answer));else grade(q.options[i])}
-function grade(a,correct){const q=queue[qi],ok=correct??(q.wordQuestion?wordKey(a)===wordKey(q.answer):a.trim().toLowerCase()===q.answer.toLowerCase());score+=Number(ok);state.results[q.answer]={correct:ok,date:Date.now()};save();$('answers').hidden=true;$('feedback').innerHTML='<p>'+(ok?'✓ 回答正确':'参考答案：'+escapeHTML(q.answer))+'</p>'+btn('继续 →','qi++;question()','solid');$('feedback').querySelector('button').focus()}
+function grade(a,correct){
+ const q=queue[qi],answers=$('answers');
+ if(answers.hidden)return;
+ const ok=correct??(q.wordQuestion?wordKey(a)===wordKey(q.answer):a.trim().toLowerCase()===q.answer.toLowerCase());
+ score+=Number(ok);
+ state.results[q.answer]={correct:ok,date:Date.now()};
+ if(q.wordQuestion&&!ok){
+  const counts=state.wordMistakeCounts||{};
+  const key=wordKey(q.answer);
+  const count=Object.hasOwn(counts,key)?counts[key]:0;
+  state.wordMistakeCounts={...counts,[key]:count+1};
+ }
+ save();
+ answers.hidden=true;
+ let feedback=ok?'✓ 回答正确':'参考答案：'+escapeHTML(q.answer);
+ if(q.write&&q.wordQuestion){
+  const answer=wordQuestionLabel(q.answer);
+  for(const blank of $('quizPrompt').querySelectorAll('.wordBlank')){
+   const filled=document.createElement('strong');
+   filled.className='quizFilledAnswer';
+   filled.textContent=answer;
+   blank.replaceWith(filled);
+  }
+  if(!ok)feedback='✕ 回答错误';
+ }
+ const comparison=q.write&&q.wordQuestion&&!ok
+  ?'<p>你的输入：<strong>'+escapeHTML(a.trim())+'</strong>　正确答案：<strong>'+escapeHTML(wordQuestionLabel(q.answer))+'</strong></p>'
+  :'';
+ $('feedback').innerHTML='<p>'+feedback+'</p>'+comparison+btn('继续 →','qi++;question()','solid');
+ $('feedback').querySelector('button').focus();
+}
